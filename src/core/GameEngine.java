@@ -2,7 +2,9 @@ package core;
 
 import com.sun.net.httpserver.Authenticator;
 import core.events.GameOverEvent;
+import core.events.GameOverEventArgs;
 import core.events.GeneralEvent;
+import core.events.SimpleEventArgs;
 import core.helpers.NumbersHelpers;
 import java.awt.Point;
 
@@ -23,7 +25,14 @@ public class GameEngine {
         IllegalMove_EmptySource,
         IllegalMove_WrongPlayerTurn,
         IllegalMove_SamePlaces,
-        InvalidPoint
+        InvalidPoint,
+        Invalid_GameOver;
+        
+        public boolean isSuccess(){
+            
+            return this == Sucessfull_WithEating || this == Sucessfull_WithoutEating;
+            
+        }
         
     }
     
@@ -31,19 +40,43 @@ public class GameEngine {
     private Piece.EnPlayers _currentPlayer = Piece.EnPlayers.White; // initially White
     private final GeneralEvent _onGameStateChanged = new GeneralEvent();
     private final GameOverEvent _onGameOver = new GameOverEvent();
+    private boolean _isGameOver = false;
 
     /**
      * creates a new object of the game engine
      */
     public GameEngine() {
-    
-        // TODO initialization
+
+        initializeGameState();
     
     }
 
     private void initializeGameState(){
+
+        // black pieces
+        for (int row = 0; row <= 2; row++)
+        {
+            for (int column = NumbersHelpers.isOdd(row) ? 0 : 1; column < numberOfColumns; column += 2)
+            {
+                _gameState[row][column] = new Piece(Piece.EnPlayers.Black);
+            }
+        }
         
-        // TODO
+        // white pieces
+        for (int row = 5; row < numberOfRows ; row++)
+        {
+            for (int column = NumbersHelpers.isOdd(row) ? 0 : 1; column < numberOfColumns; column += 2)
+            {
+                _gameState[row][column] = new Piece(Piece.EnPlayers.White);
+            }
+        }
+        
+    }
+    
+    private void makeGameOver(Piece.EnPlayers winner){
+        
+        _isGameOver = true;
+        _onGameOver.fire(new GameOverEventArgs(this, winner));
         
     }
     
@@ -122,12 +155,18 @@ public class GameEngine {
         
     }
     
-    private boolean isDiagonalMoveInRange(Point from, Point to){
+    private void setPieceAt(Piece newPiece, Point cellPoint){
+        
+        _gameState[cellPoint.y][cellPoint.x] = newPiece;
+        
+    }
+    
+    private boolean isDiagonalMove(Point from, Point to){
         
         int x_diffrence = Math.abs(to.x - from.x);
         int y_diffrence = Math.abs(to.y - from.y);
         
-        return x_diffrence == y_diffrence && NumbersHelpers.isNumberInRange(x_diffrence, 1, 2); 
+        return x_diffrence == y_diffrence; 
         
     }
     
@@ -152,6 +191,36 @@ public class GameEngine {
         return placeToEat;
     }
     
+    private EnMoveResult canMove(Point from, Point to, Piece.EnPlayers playerTurn){
+        
+        if (playerTurn == null) throw new IllegalArgumentException("playerTurn cannot be null");
+        
+        if (!isValidPoint(from) || !isValidPoint(to)) return EnMoveResult.InvalidPoint;
+        if (getPieceAt(from) == null) return EnMoveResult.IllegalMove_EmptySource;
+        if (getPieceAt(from).getPlayer() != playerTurn) return EnMoveResult.IllegalMove_WrongPlayerTurn;
+        
+        if (from.equals(to)) return EnMoveResult.IllegalMove_SamePlaces;
+        if (getPieceAt(to) != null) return EnMoveResult.IllegalMove_Blocked;
+        if (!isDiagonalMove(from, to)) return EnMoveResult.IllegalMove_DiagonalMoveOnly;
+        if (!isForwardMove(from, to, playerTurn.getForwardMoveDirection()) && !getPieceAt(from).isKing()) return EnMoveResult.IllegalMove_ForwardOnly;
+
+        int stepSize = Math.abs(to.x - from.x);
+        
+        if (!NumbersHelpers.isNumberInRange(stepSize, 1, 2)) return EnMoveResult.IllegalMove_OneStepOnly;
+        
+        if (stepSize == 2)
+        {
+            Piece pieceToEat = getPieceAt(getPlaceToEat(from, to));
+            
+            if (pieceToEat == null) return EnMoveResult.IllegalMove_OneStepOnly;
+            if (pieceToEat.getPlayer() != playerTurn.getOpponent()) return EnMoveResult.IllegalMove_Blocked;
+
+            return EnMoveResult.Sucessfull_WithEating;
+        }
+
+        return EnMoveResult.Sucessfull_WithoutEating;
+    }
+    
     /**
      * checks whether you can perform a move from the a point to another
      * @param from the source cell coordinates
@@ -160,41 +229,105 @@ public class GameEngine {
      */
     public EnMoveResult canMove(Point from, Point to){
 
-        if (!isValidPoint(from) || !isValidPoint(to)) return EnMoveResult.InvalidPoint;
-        if (getPieceAt(from) == null) return EnMoveResult.IllegalMove_EmptySource;
-        if (getPieceAt(from).getPlayer() != getCurrentPlayer()) return EnMoveResult.IllegalMove_WrongPlayerTurn;
+        if (_isGameOver) return EnMoveResult.Invalid_GameOver;
         
-        if (from.equals(to)) return EnMoveResult.IllegalMove_SamePlaces;
-        if (getPieceAt(to) != null) return EnMoveResult.IllegalMove_Blocked;
-        if (!isDiagonalMoveInRange(from, to)) return EnMoveResult.IllegalMove_DiagonalMoveOnly;
-        if (!isForwardMove(from, to, _currentPlayer.getForwardMoveDirection()) && !getPieceAt(from).isKing()) return EnMoveResult.IllegalMove_ForwardOnly;
-
-        // this is going to be 1 or 2
-        int stepSize = Math.abs(to.x - from.x);
+        return canMove(from, to, getCurrentPlayer());
         
-        if (stepSize == 2)
-        {
-            Piece pieceToEat = getPieceAt(getPlaceToEat(from, to));
-            
-            if (pieceToEat == null) return EnMoveResult.IllegalMove_OneStepOnly;
-            if (pieceToEat.getPlayer() != getCurrentPlayer().getOpponent()) return EnMoveResult.IllegalMove_Blocked;
-
-            return EnMoveResult.Sucessfull_WithEating;
-        }
-
-        return EnMoveResult.Sucessfull_WithoutEating;
     }
     
+    /**
+     * moves a piece from a point to another
+     * @param from the point containing the piece to move
+     * @param to the point to move the piece to
+     * @return an enum value indicating the move result
+     */
     public EnMoveResult move(Point from, Point to){
+
+        EnMoveResult canMoveResult = canMove(from, to);
         
-        // TODO
+        if (!canMoveResult.isSuccess()) return canMoveResult;
         
+        setPieceAt(getPieceAt(from), to);
+        setPieceAt(null, from);
+
+        if (canMoveResult == EnMoveResult.Sucessfull_WithEating)
+            setPieceAt(null, getPlaceToEat(from, to));
+        
+        Piece movedPiece = getPieceAt(to);
+        if (!movedPiece.isKing() && movedPiece.getPlayer().getForwardMoveDirection().getKingRowIndex() == to.y)
+            movedPiece.makeKing();
+        
+        _onGameStateChanged.fire(new SimpleEventArgs(this));
+        
+        if (!haveLegalMoves(getNextPlayer()))
+            makeGameOver(getCurrentPlayer());
+        
+        nextPlayer();
+        return canMoveResult;
     }
  
+    private boolean haveLegalMoves(Point cellPoint){
+        
+        Point from = cellPoint;
+        Point to;
+        
+        Piece pieceToMove = getPieceAt(from);
+        
+        if (pieceToMove == null) return false;
+        
+        Piece.EnPlayers playerTurn = pieceToMove.getPlayer();
+        
+        int[] incremntValuesForOneStep = {+1, -1};
+        
+        for (int x = 0; x < incremntValuesForOneStep.length; x++)
+        {
+            for (int y = 0; y < incremntValuesForOneStep.length; y++)
+            {
+                to = new Point(from.x + incremntValuesForOneStep[x], from.y + incremntValuesForOneStep[y]);
+                
+                if (canMove(from, to, playerTurn).isSuccess())
+                    return true;
+            }
+        }
+        
+        int[] incremntValuesForTowSteps = {+2, -2};
+        
+        for (int x = 0; x < incremntValuesForTowSteps.length; x++)
+        {
+            for (int y = 0; y < incremntValuesForTowSteps.length; y++)
+            {
+                to = new Point(from.x + incremntValuesForTowSteps[x], from.y + incremntValuesForTowSteps[y]);
+                
+                if (canMove(from, to, playerTurn).isSuccess())
+                    return true;
+            }
+        }
+        
+        return false;
+    }
+    
+    /**
+     * Checks whether a player has more legal moves to make
+     * @param playerToCheck the player to check
+     * @return true if the playerToCheck has more legal moves
+     */
     public boolean haveLegalMoves(Piece.EnPlayers playerToCheck){
+
+        Point cellPoint;
         
-        // TODO
+        for (int y = 0; y < numberOfRows; y++)
+        {
+            for (int x = 0; x < numberOfColumns; x++)
+            {
+                cellPoint = new Point(x, y);
+                
+                if (getPieceAt(cellPoint) == null || getPieceAt(cellPoint).getPlayer() != playerToCheck) continue;
+             
+                if (haveLegalMoves(cellPoint)) return true;
+            }
+        }
         
+        return false;
     }
     
 }

@@ -7,8 +7,18 @@ public class Piece{
 
     public enum EnForwardMoveDirection{
         
-        Up,
-        Down
+        Up(0),
+        Down(7);
+
+        private final int kingRowIndex;
+
+        private EnForwardMoveDirection(int kingRowIndex) {
+            this.kingRowIndex = kingRowIndex;
+        }
+
+        public int getKingRowIndex() {
+            return kingRowIndex;
+        }
         
     }
     
