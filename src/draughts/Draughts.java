@@ -1,5 +1,6 @@
 package draughts;
 
+import GUI.JMainScreen;
 import com.formdev.flatlaf.FlatLightLaf;
 
 public class Draughts {
@@ -7,8 +8,8 @@ public class Draughts {
     public static void main(String[] args) {
 
         FlatLightLaf.setup();
-        
-        System.out.println("Hello World!");
+
+        new JMainScreen().setVisible(true);
 
     }
 

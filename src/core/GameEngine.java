@@ -1,9 +1,10 @@
 package core;
 
-import com.sun.net.httpserver.Authenticator;
 import core.events.GameOverEvent;
 import core.events.GameOverEventArgs;
 import core.events.GeneralEvent;
+import core.events.IGameOverListener;
+import core.events.IGeneralListener;
 import core.events.SimpleEventArgs;
 import core.helpers.NumbersHelpers;
 import java.awt.Point;
@@ -36,12 +37,20 @@ public class GameEngine {
         
     }
     
-    private final Piece[][] _gameState = new Piece[numberOfRows][numberOfColumns];
+    private Piece[][] _gameState = new Piece[numberOfRows][numberOfColumns];
     private Piece.EnPlayers _currentPlayer = Piece.EnPlayers.White; // initially White
     private final GeneralEvent _onGameStateChanged = new GeneralEvent();
     private final GameOverEvent _onGameOver = new GameOverEvent();
     private boolean _isGameOver = false;
 
+    public void addOnGameOverListener(IGameOverListener listenerToAdd) {
+        _onGameOver.addListener(listenerToAdd);
+    }
+
+    public void addOnGameStateChangedListener(IGeneralListener listenerToAdd) {
+        _onGameStateChanged.addListener(listenerToAdd);
+    }
+    
     /**
      * creates a new object of the game engine
      */
@@ -261,8 +270,9 @@ public class GameEngine {
         
         if (!haveLegalMoves(getNextPlayer()))
             makeGameOver(getCurrentPlayer());
+        else
+            nextPlayer();
         
-        nextPlayer();
         return canMoveResult;
     }
  
@@ -328,6 +338,33 @@ public class GameEngine {
         }
         
         return false;
+    }
+ 
+    public Piece getPieceCopyAt(Point cellCoordinates){
+        
+        if (!isValidPoint(cellCoordinates)) return null;
+        
+        Piece pieceToCopy = _gameState[cellCoordinates.y][cellCoordinates.x];
+        
+        return pieceToCopy == null ? null : pieceToCopy.copy();
+        
+    }
+    
+    private void resetGameState(){
+
+        _gameState = new Piece[numberOfRows][numberOfColumns]; // set all null
+        
+        initializeGameState();
+        
+    }
+    
+    public void reset(){
+        
+        resetGameState();
+        _currentPlayer = Piece.EnPlayers.White;
+        _isGameOver = false;
+        
+        _onGameStateChanged.fire(new SimpleEventArgs(this));
     }
     
 }
