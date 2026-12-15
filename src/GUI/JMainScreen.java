@@ -1,5 +1,6 @@
 package GUI;
 
+import GUI.helpers.ComponentFactory;
 import GUI.helpers.GUIResources;
 import GUI.helpers.GridBagConstraintsBuilder;
 import com.formdev.flatlaf.util.SwingUtils;
@@ -7,16 +8,26 @@ import core.GameEngine;
 import core.events.GameOverEventArgs;
 import core.events.SimpleEventArgs;
 import core.helpers.NumbersHelpers;
+import core.helpers.sounds.SoundPlayer;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Desktop;
 import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Image;
+import java.awt.Insets;
 import java.awt.Point;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.net.URI;
 import java.util.ArrayList;
+import javax.swing.ImageIcon;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -25,6 +36,61 @@ import javax.swing.border.LineBorder;
 public class JMainScreen extends JFrame {
 
     // initialization area
+    
+    private void initializeFooter(){
+        
+        Dimension logoDimensions = new Dimension(20, 20);
+        
+        JLabel jLblMalekALtamimiLogoDisplay = new JLabel();
+        jLblMalekALtamimiLogoDisplay.setPreferredSize(logoDimensions);
+        jLblMalekALtamimiLogoDisplay.setHorizontalAlignment(JLabel.CENTER);
+        jLblMalekALtamimiLogoDisplay.setIcon(new ImageIcon(GUIResources.malekAltamimiLogo.getScaledInstance(logoDimensions.width, logoDimensions.height, Image.SCALE_SMOOTH)));
+        jLblMalekALtamimiLogoDisplay.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        jLblMalekALtamimiLogoDisplay.setToolTipText("Click to visit Altamimi.ly");
+        jLblMalekALtamimiLogoDisplay.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+
+                malekAltamimiPorfolioLinkClicked(e);
+
+            }
+
+        });
+
+        
+        JLabel jLblMalekAltamimiPortfolioLink = ComponentFactory.CreateSimpleJLable("Altamimi.ly", Color.BLACK, JLabel.CENTER, new Font("Comic Sans MS", Font.BOLD, 15));
+        jLblMalekAltamimiPortfolioLink.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        jLblMalekAltamimiPortfolioLink.setToolTipText("Click to visit Altamimi.ly");
+        jLblMalekAltamimiPortfolioLink.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+
+                malekAltamimiPorfolioLinkClicked(e);
+
+            }
+            
+            @Override
+            public void mouseExited(MouseEvent e) {
+
+                malekAltamimiPorfolioLinkMouseExited(e);
+
+            }
+
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                
+                malekAltamimiPorfolioLinkMouseEntered(e);
+            
+            }
+            
+        });
+        
+        _jPnlFooter.setLayout(new GridBagLayout());
+        _jPnlFooter.setOpaque(false);
+        _jPnlFooter.add(jLblMalekAltamimiPortfolioLink, GridBagConstraintsBuilder.CreateConstraint(0, 0, 0.0, 0.0, GridBagConstraints.CENTER, GridBagConstraints.NONE, new Insets(3, 3, 3, 3)));
+        _jPnlFooter.add(jLblMalekALtamimiLogoDisplay, GridBagConstraintsBuilder.CreateConstraint(1, 0, 0.0, 0.0, GridBagConstraints.CENTER, GridBagConstraints.NONE, new Insets(3, 3, 3, 3)));
+        
+    }
     
     private void initialize_jPnlGameBoard(){
         
@@ -79,11 +145,32 @@ public class JMainScreen extends JFrame {
 
         // _jPnlGameBoard
         initialize_jPnlGameBoard();
-        this.getContentPane().add(_jPnlGameBoard, GridBagConstraintsBuilder.CreateConstraint(0, 0));
+        this.getContentPane().add(_jPnlGameBoard, GridBagConstraintsBuilder.CreateConstraint(0, 0, 1.0, 1.0, GridBagConstraints.CENTER, GridBagConstraints.NONE, new Insets(5, 5, 5, 5)));
+        
+        // _jPnlFooter
+        initializeFooter();
+        this.add(_jPnlFooter, GridBagConstraintsBuilder.CreateConstraint(0, 1, 1.0, 0.0, GridBagConstraints.CENTER, GridBagConstraints.BOTH, new Insets(3, 10, 3, 10)));
         
         // _gameEngine
         _gameEngine.addOnGameStateChangedListener(this::gameStateChanged);
         _gameEngine.addOnGameOverListener(this::gameOver);
+        
+    }
+
+    private void initializeSoundPlayers(){
+        
+        try{
+            
+            _pieceMoveSoundPlayer = new SoundPlayer(GUIResources.pieceMoveSoundPath);
+            _errorSoundPlayer = new SoundPlayer(GUIResources.errorSoundPath);
+            _gameOverSoundPlayer = new SoundPlayer(GUIResources.gameOverSoundPath);
+            
+        }
+        catch (Exception any){
+            
+            JOptionPane.showMessageDialog(null, "There was an error loading the sound files, the app will continue running without the sound file.", "Draughts", JOptionPane.ERROR_MESSAGE);
+            
+        }
         
     }
     
@@ -93,6 +180,7 @@ public class JMainScreen extends JFrame {
     
         initializeComponents();
         refreshGameBoard();
+        initializeSoundPlayers();
         
     }
     
@@ -101,10 +189,18 @@ public class JMainScreen extends JFrame {
         refreshGameBoard();
         
     }
+
+    private void playGameOverSoundEffect(){
+        
+        playSoundEffect(_gameOverSoundPlayer);
+        
+    }
     
     private void gameOver(GameOverEventArgs e){
         
         String gameOverMessage = "Game Over: the winner is: " + e.getWinner().toString();
+
+        playGameOverSoundEffect();
         
         JOptionPane.showMessageDialog(this, gameOverMessage, "Game Over", JOptionPane.INFORMATION_MESSAGE);
         
@@ -119,6 +215,7 @@ public class JMainScreen extends JFrame {
             cell.setPiece(_gameEngine.getPieceCopyAt(cell.getCellCoordinates()));
         }
         
+        playPieceMoveSoundEffect();
     }
     
     private static Color getCellColor(Point cellCoordinates){
@@ -165,8 +262,36 @@ public class JMainScreen extends JFrame {
         _sourceCell = null;
     }
     
+    private void playPieceMoveSoundEffect(){
+        
+        playSoundEffect(_pieceMoveSoundPlayer);
+        
+    }
+    
+    private void playErrorSoundEffect(){
+        
+        playSoundEffect(_errorSoundPlayer);
+        
+    }
+    
+    private void playSoundEffect(SoundPlayer player){
+        
+        if (player != null)
+        {
+            if (player.isPlaying())
+                player.Stop();
+            
+            player.rewindToStart();
+            player.Play();
+        }
+        
+    }
+    
     private void showMoveResult(GameEngine.EnMoveResult result){
         
+        if (!result.isSuccess())
+            playErrorSoundEffect();
+            
         switch (result) {
             case IllegalMove_Blocked:
                 JOptionPane.showMessageDialog(this, "Cannot move there!", "Illegal Move!", JOptionPane.ERROR_MESSAGE);
@@ -183,7 +308,40 @@ public class JMainScreen extends JFrame {
             case IllegalMove_WrongPlayerTurn:
                 JOptionPane.showMessageDialog(this, "Wrong player turn! it is the " + _gameEngine.getCurrentPlayer() + "'s turn", "Illegal Move!", JOptionPane.ERROR_MESSAGE);
                 break;
+        }        
+        
+    }
+    
+    private void malekAltamimiPorfolioLinkClicked(MouseEvent e){
+        
+        if (SwingUtilities.isLeftMouseButton(e))
+        {
+            try{
+
+                Desktop.getDesktop().browse(new URI(GUIResources.malekAltamimiPortfolioLink));
+
+            }
+            catch (Exception any)
+            {
+                // do nothing
+            }
         }
+            
+    }
+    
+    private void malekAltamimiPorfolioLinkMouseEntered(MouseEvent e){
+        
+        JLabel linkLable = (JLabel) e.getSource();
+        
+        linkLable.setForeground(new Color(50, 50, 50));
+        
+    }
+    
+    private void malekAltamimiPorfolioLinkMouseExited(MouseEvent e){
+        
+        JLabel linkLable = (JLabel) e.getSource();
+        
+        linkLable.setForeground(Color.BLACK);
         
     }
     
@@ -191,6 +349,9 @@ public class JMainScreen extends JFrame {
     
     private final JPanel _jPnlGameBoard = new JPanel();
     private final ArrayList<JCell> _boardCells = new ArrayList<>();
-    private GameEngine _gameEngine = new GameEngine();
-    
+    private final GameEngine _gameEngine = new GameEngine();
+    private SoundPlayer _pieceMoveSoundPlayer = null;
+    private SoundPlayer _errorSoundPlayer = null;
+    private SoundPlayer _gameOverSoundPlayer = null;
+    private final JPanel _jPnlFooter = new JPanel();
 }
