@@ -57,7 +57,7 @@ public class JCell extends JLabel {
         this._cellCoordinates = cellCoordinates;
         this.setHorizontalAlignment(JLabel.CENTER);
         this.setOpaque(true);
-        this.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        //this.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         
     }
     

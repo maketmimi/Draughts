@@ -1,6 +1,9 @@
 package GUI.helpers;
 
+import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.Image;
+import java.awt.Point;
 import java.awt.Toolkit;
 import javax.swing.ImageIcon;
 
@@ -20,6 +23,13 @@ public final class GUIResources {
     public static final String pieceMoveSoundPath = "assets/sounds/woodenknock.wav";
     public static final String errorSoundPath = "assets/sounds/error.wav";
     public static final String gameOverSoundPath = "assets/sounds/gameover.wav";
-    public final static String malekAltamimiPortfolioLink = "https://altamimi.ly";
+    public static final String malekAltamimiPortfolioLink = "https://altamimi.ly";
+    
+    private static final Dimension animationImageDimension = new Dimension(50, 50);
+    
+    public static final Image blackManAnimationImage = Toolkit.getDefaultToolkit().createImage("assets/images/animation/blackman.png").getScaledInstance(animationImageDimension.width, animationImageDimension.height, Image.SCALE_SMOOTH);
+    public static final Image blackKingAnimationImage = Toolkit.getDefaultToolkit().createImage("assets/images/animation/blackking.png").getScaledInstance(animationImageDimension.width, animationImageDimension.height, Image.SCALE_SMOOTH);
+    public static final Image whiteManAnimationImage = Toolkit.getDefaultToolkit().createImage("assets/images/animation/whiteman.png").getScaledInstance(animationImageDimension.width, animationImageDimension.height, Image.SCALE_SMOOTH);
+    public static final Image whiteKingAnimationImage = Toolkit.getDefaultToolkit().createImage("assets/images/animation/whiteking.png").getScaledInstance(animationImageDimension.width, animationImageDimension.height, Image.SCALE_SMOOTH);
     
 }

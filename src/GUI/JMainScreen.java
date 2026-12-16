@@ -5,26 +5,33 @@ import GUI.helpers.GUIResources;
 import GUI.helpers.GridBagConstraintsBuilder;
 import com.formdev.flatlaf.util.SwingUtils;
 import core.GameEngine;
+import core.Piece;
 import core.events.GameOverEventArgs;
 import core.events.SimpleEventArgs;
 import core.helpers.NumbersHelpers;
 import core.helpers.sounds.SoundPlayer;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Image;
 import java.awt.Insets;
+import java.awt.MouseInfo;
 import java.awt.Point;
+import java.awt.Toolkit;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Currency;
 import javax.swing.ImageIcon;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -97,6 +104,7 @@ public class JMainScreen extends JFrame {
         _jPnlGameBoard.setLayout(new GridLayout(GameEngine.numberOfRows, GameEngine.numberOfColumns, 0, 0));
         _jPnlGameBoard.setPreferredSize(new Dimension(656, 656));
         _jPnlGameBoard.setBorder(new LineBorder(new Color(64, 35, 6), 4));
+        _jPnlGameBoard.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         _jPnlGameBoard.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseReleased(MouseEvent e) {
@@ -117,6 +125,16 @@ public class JMainScreen extends JFrame {
             }
         
         });
+        _jPnlGameBoard.addMouseMotionListener(new MouseMotionAdapter() {
+            
+            @Override
+            public void mouseDragged(MouseEvent e) {
+
+                mouseDraggedOnTheGameBoard(e);
+                
+            }
+
+        });
         
         for (int y = 0; y < GameEngine.numberOfRows; y++)
         {
@@ -132,9 +150,47 @@ public class JMainScreen extends JFrame {
         
     }
     
+    private void initializeSoundPlayers(){
+        
+        try{
+            
+            _pieceMoveSoundPlayer = new SoundPlayer(GUIResources.pieceMoveSoundPath);
+            _errorSoundPlayer = new SoundPlayer(GUIResources.errorSoundPath);
+            _gameOverSoundPlayer = new SoundPlayer(GUIResources.gameOverSoundPath);
+            
+        }
+        catch (Exception any){
+            
+            JOptionPane.showMessageDialog(null, "There was an error loading the sound files, the app will continue running without the sound file.", "Draughts", JOptionPane.ERROR_MESSAGE);
+            
+        }
+        
+    }
+    
     private void initializeComponents(){
         
         // this JFrame
+        this.setGlassPane(new JPanel(){
+        
+            @Override
+            protected void paintComponent(Graphics g) {
+
+                super.paintComponent(g);
+
+                paintAnimation(this, g);
+                
+            }
+
+            @Override
+            public boolean contains(int x, int y) {
+
+                return false;
+                
+            }
+        
+        });
+        this.getGlassPane().setVisible(true);
+        ((JPanel)this.getGlassPane()).setOpaque(false);
         this.setTitle("Draughts");
         this.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         this.setIconImage(GUIResources.appIcon);
@@ -154,23 +210,6 @@ public class JMainScreen extends JFrame {
         // _gameEngine
         _gameEngine.addOnGameStateChangedListener(this::gameStateChanged);
         _gameEngine.addOnGameOverListener(this::gameOver);
-        
-    }
-
-    private void initializeSoundPlayers(){
-        
-        try{
-            
-            _pieceMoveSoundPlayer = new SoundPlayer(GUIResources.pieceMoveSoundPath);
-            _errorSoundPlayer = new SoundPlayer(GUIResources.errorSoundPath);
-            _gameOverSoundPlayer = new SoundPlayer(GUIResources.gameOverSoundPath);
-            
-        }
-        catch (Exception any){
-            
-            JOptionPane.showMessageDialog(null, "There was an error loading the sound files, the app will continue running without the sound file.", "Draughts", JOptionPane.ERROR_MESSAGE);
-            
-        }
         
     }
     
@@ -241,6 +280,7 @@ public class JMainScreen extends JFrame {
         if (source instanceof JCell){
             
             _sourceCell = (JCell) source;
+            _currentAnimationImage = getAnimationImage(_sourceCell.getPiece());
             
         }
         
@@ -250,6 +290,9 @@ public class JMainScreen extends JFrame {
 
         if (_sourceCell == null) return;
 
+        _currentAnimationImage = null;
+        this.getGlassPane().repaint();
+        
         Object source = _jPnlGameBoard.getComponentAt(e.getPoint());
         
         if (source instanceof JCell)
@@ -344,6 +387,36 @@ public class JMainScreen extends JFrame {
         linkLable.setForeground(Color.BLACK);
         
     }
+
+    private static Image getAnimationImage(Piece pieceToAnimate){
+        
+        if (pieceToAnimate == null) return null;
+        
+        if (pieceToAnimate.getPlayer() == Piece.EnPlayers.Black)
+            return pieceToAnimate.isKing() ? GUIResources.blackKingAnimationImage : GUIResources.blackManAnimationImage;
+        else
+            return pieceToAnimate.isKing() ? GUIResources.whiteKingAnimationImage : GUIResources.whiteManAnimationImage;
+        
+    }
+    
+    public void paintAnimation(Component canvas, Graphics canvasGraphics) {
+        
+        if (_currentAnimationImage != null){
+
+            Point mousePointerPosition = MouseInfo.getPointerInfo().getLocation();
+            SwingUtilities.convertPointFromScreen(mousePointerPosition, canvas);
+            canvasGraphics.drawImage(_currentAnimationImage, mousePointerPosition.x - 25, mousePointerPosition.y - 25, canvas);
+            
+        }
+
+    }
+    
+    private void mouseDraggedOnTheGameBoard(MouseEvent e){
+        
+        if (_currentAnimationImage != null)
+            this.getGlassPane().repaint();
+            
+    }
     
     // this frame's fields
     
@@ -354,4 +427,5 @@ public class JMainScreen extends JFrame {
     private SoundPlayer _errorSoundPlayer = null;
     private SoundPlayer _gameOverSoundPlayer = null;
     private final JPanel _jPnlFooter = new JPanel();
+    private Image _currentAnimationImage = null;
 }
